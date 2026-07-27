@@ -1,0 +1,14 @@
+---
+description: After shipped work in webproject, record a vault conversation chunk
+alwaysApply: true
+---
+
+# webproject — ship protocol
+
+When you complete substantive work in this repository (features, fixes, architecture changes):
+
+1. Confirm bubble IDs from `C:/Users/leewe/.cursor/historian/state/conversation_state.db`.
+2. Write a vault chunk with project slug `webproject` per `conversation-historian.mdc`.
+3. Confirm in chat with one line only (e.g. `Transcript recorded: WEBPROJECT-CHUNK-0002.md (Set 1/5).`).
+
+Skip chunks for trivial pings or pure clarifications with no code or decision changes.
