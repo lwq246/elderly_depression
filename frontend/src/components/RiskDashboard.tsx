@@ -12,14 +12,6 @@ const RISK_LABELS: Record<RiskLevel, string> = {
   elevated: "High",
 };
 
-const PHQ_BAND_LABELS: Record<string, string> = {
-  minimal: "Minimal",
-  mild: "Mild",
-  moderate: "Moderate",
-  moderately_severe: "Moderately severe",
-  severe: "Severe",
-};
-
 const DOMAIN_LABELS: Record<string, string> = {
   emotional: "Emotional",
   behavioural: "Behavioural",
@@ -173,25 +165,47 @@ export default function RiskDashboard({ activeSessionId }: RiskDashboardProps) {
 
           <div className="instrument-summary">
             <div className="instrument-row">
-              <span className={analysis.screening.gds15_screen_positive ? "instrument-flag" : ""}>
-                GDS estimate: {analysis.screening.gds15_total}/15
-                {analysis.screening.gds15_screen_positive ? " (screen-positive)" : ""}
+              <span className={analysis.screening.screen_positive ? "instrument-flag" : ""}>
+                Transcript concerns: {analysis.screening.concern_count} domain
+                {analysis.screening.concern_count === 1 ? "" : "s"}
+                {analysis.screening.screen_positive ? " (elevated — review recommended)" : ""}
               </span>
-              <span className={analysis.screening.phq9_screen_positive ? "instrument-flag" : ""}>
-                PHQ estimate: {analysis.screening.phq9_total}/27 —{" "}
-                {PHQ_BAND_LABELS[analysis.screening.phq9_severity_band]}
-                {analysis.screening.phq9_screen_positive ? " (screen-positive)" : ""}
+              <span>
+                Topics discussed: {analysis.screening.topics_discussed}/
+                {analysis.screening.topics.length}
               </span>
             </div>
             {analysis.screening.suicide_risk_flag && (
-              <span className="risk-badge elevated">Suicide item positive — urgent review</span>
+              <span className="risk-badge elevated">Safety concern — urgent review</span>
+            )}
+            {analysis.screening.passive_suicidal_thoughts && !analysis.screening.active_suicidal_ideation && (
+              <span className="instrument-note">Passive suicidal thoughts noted — clarify current risk with staff.</span>
+            )}
+            {analysis.screening.active_suicidal_ideation && (
+              <span className="risk-badge elevated">Active suicidal ideation — urgent protocol</span>
             )}
             <p className="instrument-note">
-              Conversation-based estimate ({analysis.screening.items_with_evidence} items with
-              evidence, {analysis.screening.estimate_confidence} confidence) — not a formally
-              administered GDS/PHQ test.
+              Conversation-based screening ({analysis.screening.items_with_evidence} quotes with
+              evidence, {analysis.screening.estimate_confidence} confidence) — Sheila care-home
+              transcript domains, not a formal test.
             </p>
           </div>
+
+          {analysis.screening.topics.some((t) => t.discussed && t.concern) && (
+            <>
+              <h3>Transcript domain concerns</h3>
+              <ul className="indicator-list">
+                {analysis.screening.topics
+                  .filter((t) => t.discussed && t.concern)
+                  .map((t) => (
+                    <li key={t.topic_id} className="indicator-item severity-moderate">
+                      <div className="indicator-category">{t.label}</div>
+                      {t.evidence && <div>{t.evidence}</div>}
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
 
           <p style={{ fontSize: "1.15rem" }}>{analysis.explanation}</p>
 

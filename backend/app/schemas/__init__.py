@@ -30,7 +30,7 @@ class TopicCoverage(BaseModel):
 class ConversationStartRequest(BaseModel):
     locale: str = Field(
         default="en-AU",
-        description="Locale code for cultural tone, e.g. en-AU or en-SG",
+        description="Locale code for cultural tone, e.g. en-AU, en-SG, or en-GB",
     )
 
 
@@ -92,39 +92,26 @@ class RiskIndicator(BaseModel):
     severity: Literal["none", "mild", "moderate", "notable"] = "none"
 
 
-class Phq9ItemEstimate(BaseModel):
-    item: int = Field(ge=1, le=9)
-    label: str
-    score: int = Field(ge=0, le=3, description="0=not at all … 3=nearly every day")
-    evidence: str = ""
-    discussed: bool = True
-
-
-class GdsItemEstimate(BaseModel):
-    item: int = Field(ge=1, le=15)
+class TranscriptTopicFinding(BaseModel):
+    topic_id: str
     label: str
     concern: bool = False
     evidence: str = ""
-    discussed: bool = True
+    discussed: bool = False
 
 
-class InstrumentScreening(BaseModel):
-    """Conversation-based GDS/PHQ estimates — not formally administered tests."""
+class TranscriptScreening(BaseModel):
+    """Conversation screening mapped to Sheila care-home transcript domains."""
 
-    gds15_total: int = Field(ge=0, le=15)
-    gds15_screen_positive: bool
-    phq9_total: int = Field(ge=0, le=27)
-    phq9_screen_positive: bool
-    phq9_severity_band: Literal[
-        "minimal",
-        "mild",
-        "moderate",
-        "moderately_severe",
-        "severe",
-    ]
+    topics: list[TranscriptTopicFinding]
+    concern_count: int = Field(ge=0)
+    topics_discussed: int = Field(ge=0)
+    screen_positive: bool = Field(
+        description="True when >= 5 concern domains discussed (Sheila case threshold)",
+    )
     suicide_risk_flag: bool
-    phq9_items: list[Phq9ItemEstimate]
-    gds_items: list[GdsItemEstimate]
+    passive_suicidal_thoughts: bool = False
+    active_suicidal_ideation: bool = False
     items_with_evidence: int = Field(ge=0)
     estimate_confidence: Literal["low", "medium", "high"] = "medium"
 
@@ -135,11 +122,11 @@ class RiskAnalysisRequest(BaseModel):
 
 class RiskAnalysisResponse(BaseModel):
     session_id: str
-    screening: InstrumentScreening
+    screening: TranscriptScreening
     risk_score: float = Field(
         ge=0.0,
         le=1.0,
-        description="Derived 0.0–1.0 score for sorting; based on GDS/PHQ estimates",
+        description="Derived 0.0–1.0 score for sorting; based on transcript domain concerns",
     )
     risk_level: RiskLevel
     explanation: str

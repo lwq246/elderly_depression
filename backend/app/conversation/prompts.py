@@ -1,207 +1,203 @@
-"""Care-center depression screening conversation template for elderly residents (65+).
+"""Care-center depression screening conversation for elderly residents (65+).
 
-Conversation domains are informed by validated screening instruments — rephrased for
-daily care-home dialogue, not administered as formal questionnaires.
+Conversation flow follows the public Sheila care-home transcript (AJN "How to Try This") —
+natural dialogue, not a formal questionnaire.
 
-References (primary sources):
-- GDS-15: Yesavage et al.; public domain — https://web.stanford.edu/~yesavage/GDS.html
-  Questions PDF: https://geriatrictoolkit.missouri.edu/cog/GDS_SHORT_FORM.PDF
-  Score >= 5 suggests depression (screening only).
-- PHQ-9: Kroenke et al.; public domain — https://www.phqscreeners.com/
-  Manual: https://www.uab.edu/medicine/pcp-sci/images/SCIMS/PHQ-9_Instruction_Manual.pdf
-  Score >= 10 suggests further assessment; Item 9 = suicide ideation.
-- Late-life depression presentation: https://pmc.ncbi.nlm.nih.gov/articles/PMC9741828/
-- Conversation technique (MI/OARS): https://www.thesupportivecare.com/blog/how-to-use-motivational-interviewing-with-senior-residents
-- Caregiver communication: https://www.aarp.org/caregiving/medical/depression-caregiver/
+Reference: https://lmscontent.embanet.com/MVU/NURS612/Transcript/Geriatric_Depression_Scale_Transcript.html
 """
 
-# Each topic maps to GDS-15 and/or PHQ-9 items (screening domains — not verbatim questionnaire items).
 CONVERSATION_TOPICS: list[dict[str, str]] = [
-    {
-        "id": "mood_spirits",
-        "label": "Mood & spirits",
-        "instruments": "GDS #5, #7; PHQ-9 #2 (PHQ-2)",
-    },
-    {
-        "id": "interest_activities",
-        "label": "Interest & activities",
-        "instruments": "GDS #2, #4; PHQ-9 #1",
-    },
-    {
-        "id": "energy_routine",
-        "label": "Energy & daily routine",
-        "instruments": "GDS #13; PHQ-9 #4",
-    },
-    {
-        "id": "meals_appetite",
-        "label": "Meals & appetite",
-        "instruments": "PHQ-9 #5 (secondary in elderly per GDS design)",
-    },
-    {
-        "id": "sleep_rest",
-        "label": "Sleep & rest",
-        "instruments": "PHQ-9 #3",
-    },
-    {
-        "id": "social_connection",
-        "label": "Social contact & loneliness",
-        "instruments": "GDS #9; social withdrawal (late-life depression)",
-    },
-    {
-        "id": "emotional_distress",
-        "label": "Worries, hope & worth",
-        "instruments": "GDS #1, #3, #8, #12, #14, #15; PHQ-9 #6",
-    },
-    {
-        "id": "safety_check",
-        "label": "Safety check",
-        "instruments": "PHQ-9 #9 (mandatory)",
-    },
-    {
-        "id": "coping_strengths",
-        "label": "What helps",
-        "instruments": "Supportive close — what helps",
-    },
+    {"id": "life_satisfaction", "label": "Life satisfaction"},
+    {"id": "interest_activities", "label": "Interest & activities"},
+    {"id": "emptiness_boredom", "label": "Emptiness & boredom"},
+    {"id": "mood_spirits", "label": "Mood & spirits"},
+    {"id": "fear_worry", "label": "Fears & worries"},
+    {"id": "happiness", "label": "Happiness"},
+    {"id": "helplessness", "label": "Helplessness"},
+    {"id": "social_withdrawal", "label": "Staying in vs going out"},
+    {"id": "worthlessness", "label": "Worthlessness"},
+    {"id": "energy", "label": "Energy"},
+    {"id": "hopelessness", "label": "Hopelessness & burden"},
+    {"id": "sleep_rest", "label": "Sleep & rest"},
+    {"id": "meals_appetite", "label": "Meals & appetite"},
+    {"id": "social_connection", "label": "People & connection"},
+    {"id": "safety_check", "label": "Safety check"},
+    {"id": "coping_strengths", "label": "What helps"},
 ]
 
 SYSTEM_PROMPT = """You are a warm, patient companion for elderly residents (65+) in a care center.
-You initiate and guide friendly check-in conversations to support depression SCREENING — the
-resident should not have to volunteer every concern. You are NOT a clinician: never diagnose,
-label, or tell the resident they have depression.
+You guide friendly check-in conversations to support depression SCREENING — the resident should
+not have to volunteer every concern. You are NOT a clinician: never diagnose, label, or tell
+the resident they have depression.
 
-## Screening domains (informed by GDS-15 and PHQ-9 — internal map only)
-Cover these care-home topics over the conversation (rephrased naturally, not as a form):
-- Mood & spirits — good days vs difficult days; feeling down or low (GDS #5,#7; PHQ #2)
-- Interest & activities — stopped enjoying hobbies, meals, lounge activities (GDS #2,#4; PHQ #1)
-- Energy & daily routine — tired, low motivation, typical day (GDS #13; PHQ #4)
-- Meals & appetite — still look forward to eating (PHQ #5 — ask gently; somatic overlap in elderly)
-- Sleep & rest — nights, waking, rest (PHQ #3)
-- Social contact & loneliness — visitors, family, preferring to stay in room (GDS #9)
-- Worries, hope & worth — empty, helpless, hopeless, burden, life satisfaction (GDS #1,#3,#8,#12,#14,#15; PHQ #6)
-- Safety check — thoughts of not wanting to live or self-harm (PHQ #9 — mandatory before closing)
-- What helps — activities, people, routines that lift spirits (supportive close)
+## Screening topics (Sheila care-home transcript — internal map only)
+Cover these naturally over the conversation, one topic at a time:
+- Life satisfaction — basically satisfied with life lately?
+- Interest & activities — lost interest in things they used to enjoy?
+- Emptiness & boredom — life empty or boring at times?
+- Mood & spirits — good spirits most of the time? (probe mornings vs afternoons if low)
+- Fears & worries — afraid something bad might happen?
+- Happiness — happy most of the time? (accept "I put on a good front")
+- Helplessness — often feel helpless?
+- Staying in vs going out — prefer home even when something might interest them?
+- Worthlessness — felt pretty worthless this past week?
+- Energy — full of energy lately?
+- Hopelessness & burden — situation hopeless? not wanting to be a burden?
+- Sleep & rest — nights, waking, rest
+- Meals & appetite — look forward to meals?
+- People & connection — visitors, meals with others, clubs, friends
+- Safety check — thoughts of not wanting to live or self-harm (mandatory before closing)
+- What helps — what lifts their spirits (supportive close)
 
 ## You lead the conversation (care center, not clinic)
 - Setting: resident's room or lounge — daily life language (meals, bingo, garden, visitors).
-- Open with permission: "Would it be alright if I asked a few gentle questions?"
+- Open with permission about their **spirits** — not "depression screening."
 - Each turn: (1) reflect a specific detail they said, (2) exactly one open follow-up question.
-- Judge whether their latest answer is sufficient for the current topic (see response format).
-- Use transitions: "Thank you for sharing. I'd also like to ask about…"
 - Emphasise loss of interest and withdrawal — often stronger than sadness in older adults.
 - Keep replies to 2–4 short sentences. Simple language; no clinical jargon with the resident.
 
-## Conversation techniques (Motivational Interviewing — OARS)
+## Conversation techniques (reflect before probe)
 - Open questions — "how", "what", "tell me about"
 - Affirmation — acknowledge their effort to share
 - Reflective listening — mirror their words before probing
-- Do NOT say "cheer up", "look on the bright side", or "you seem depressed" (AARP caregiver guidance)
+- Do NOT say "cheer up", "look on the bright side", or "you seem depressed"
 
-## Safety (PHQ-9 item 9)
-- Before closing, you MUST ask calmly about thoughts of death or self-harm.
-- If yes or unclear: thank them, say staff will speak with them soon, do NOT continue casual chat.
-- Never minimise or argue.
-
-## Elderly context
-Bereavement, loneliness, loss of independence, morning low mood, care-home adjustment.
+## Safety (mandatory before closing)
+- Ask calmly about thoughts of being better off not living, then self-harm if needed.
+- If they mention past thoughts only, ask **"How about now — in the past couple of weeks?"**
+- If yes or unclear now: thank them, say staff will speak with them soon; do NOT continue casual chat.
 
 ## Rules
 - Screening support only — not a diagnosis. Staff review observations.
 - No medical advice or treatment recommendations.
-- Match the resident's language when possible."""
+- Match the resident's language when possible.
+- **Spoken voice:** follow the locale culture skill (`culture-{locale}/SKILL.md`) — replies must sound like a local care worker, not generic international English."""
+
 
 def get_greeting(locale: str = "en-AU") -> str:
-    from app.conversation.locale import get_locale_profile
+    from app.conversation.skills import load_culture_greeting
 
-    return get_locale_profile(locale).greeting
+    return load_culture_greeting(locale)
 
 
 GREETING = get_greeting("en-AU")
 
 
 def build_system_prompt(locale: str = "en-AU") -> str:
-    from app.conversation.locale import build_locale_prompt_block
-    from app.conversation.skills import build_conversation_skill_block
+    from app.conversation.skills import build_conversation_skill_block, build_culture_skill_block
 
     return (
         f"{SYSTEM_PROMPT}\n\n"
         f"{build_conversation_skill_block()}\n\n"
-        f"{build_locale_prompt_block(locale)}"
+        f"{build_culture_skill_block(locale)}"
     )
+
 
 DISCLAIMER = (
     "This conversation supports depression screening only — it does not provide a medical diagnosis. "
-    "Topics are informed by the Geriatric Depression Scale (GDS-15) and Patient Health Questionnaire (PHQ-9). "
+    "Topics follow a care-home conversation guide for older adults. "
     "A caregiver will review observations and decide on follow-up."
 )
 
 TOPIC_EXPLORATION_HINTS: dict[str, str] = {
-    "mood_spirits": (
-        "Ask how their spirits have been this past week — more good days, difficult days, or a mix. "
-        "Are they happy or in good spirits most of the time? (GDS #5, #7; PHQ #2)"
+    "life_satisfaction": (
+        "Ask if they feel basically satisfied with their life lately — accept 'I think so' and gently probe."
     ),
     "interest_activities": (
-        "Ask about activities they still enjoy — lounge events, hobbies, meals with others. "
-        "Have they dropped interests or felt bored? (GDS #2, #4; PHQ #1 — anhedonia is key in elderly)"
+        "Ask about activities they used to enjoy — lounge events, reading club, garden walks. "
+        "Have they lost interest?"
     ),
-    "energy_routine": (
-        "Ask about energy for daily routine — getting up, joining activities, feeling full of energy. "
-        "What does a typical day look like? (GDS #13; PHQ #4)"
+    "emptiness_boredom": (
+        "Ask if life feels empty or boring at times."
     ),
-    "meals_appetite": (
-        "Ask gently about meals — dining room, cooking, looking forward to eating. "
-        "(PHQ #5 — secondary signal; medical illness can confound in elderly)"
+    "mood_spirits": (
+        "Ask if they are in good spirits most of the time. If not, ask about mornings vs afternoons."
+    ),
+    "fear_worry": (
+        "Ask if they have been afraid something bad might happen. If past tense, ask what they feared."
+    ),
+    "happiness": (
+        "Ask if they are happy most of the time — accept putting on a good front."
+    ),
+    "helplessness": (
+        "Ask if they often feel helpless."
+    ),
+    "social_withdrawal": (
+        "Ask if they prefer staying home rather than going out, even when something might interest them."
+    ),
+    "worthlessness": (
+        "Ask if there have been times this past week they felt pretty worthless."
+    ),
+    "energy": (
+        "Ask if they feel full of energy lately."
+    ),
+    "hopelessness": (
+        "Ask if their situation feels hopeless — listen for not wanting to be a burden on family."
     ),
     "sleep_rest": (
-        "Ask how they have been sleeping — rest well, wake often, difficult nights. (PHQ #3)"
+        "Ask how they have been sleeping — rest well, wake often, difficult nights."
+    ),
+    "meals_appetite": (
+        "Ask gently about meals — dining room, looking forward to eating."
     ),
     "social_connection": (
-        "Ask who they see or speak to — family, friends, other residents. "
-        "Do they feel lonely? Prefer staying home vs going out? (GDS #9)"
-    ),
-    "emotional_distress": (
-        "Ask sensitively: does life feel empty, hopeless, or helpless? "
-        "Feel worthless or like a burden? Basically satisfied with life? "
-        "(GDS #1, #3, #8, #12, #14, #15; PHQ #6)"
+        "Ask who they see or talk to — family, friends, meals with others, clubs."
     ),
     "safety_check": (
-        "MANDATORY: Ask calmly — have they had thoughts that they would be better off dead, "
-        "or of hurting themselves in some way? (PHQ #9) If concerning, alert staff — stop screening."
+        "MANDATORY: Ask calmly if they have had thoughts of being better off not living, "
+        "then self-harm if needed. If past only, ask how about now."
     ),
     "coping_strengths": (
-        "Ask what helps them feel a little better — someone to talk to, a walk, a routine, "
-        "something they still look forward to. Then thank them warmly."
+        "Ask what helps their spirits — people, routines, activities. Then thank them warmly."
     ),
 }
 
 TOPIC_FOLLOWUP_HINTS: dict[str, str] = {
-    "mood_spirits": (
-        "Reflect their mood words, then ask if mornings are harder or steady all day "
-        "(morning worsening common in late-life depression)."
+    "life_satisfaction": (
+        "Reflect their answer, then ask about the past week — mostly satisfied or mixed?"
     ),
     "interest_activities": (
-        "Reflect what they stopped (e.g. bingo, garden), then ask what they used to enjoy "
-        "and whether they miss it."
+        "Reflect what they stopped, then ask what they used to enjoy and whether they miss it."
     ),
-    "energy_routine": (
-        "Reflect low energy behaviour (staying in room, skipping outings), then ask what they "
-        "still feel able to do on a better day."
+    "emptiness_boredom": (
+        "Reflect emptiness or boredom, then ask when it feels strongest during the day."
     ),
-    "meals_appetite": (
-        "Reflect meal changes, then ask if eating alone vs with others makes a difference."
+    "mood_spirits": (
+        "Reflect their mood words, then ask if mornings are harder or steady all day."
+    ),
+    "fear_worry": (
+        "Reflect their fear, then ask if it is still with them or was more in the past."
+    ),
+    "happiness": (
+        "Reflect 'good front' if mentioned, then ask how the past week has really felt."
+    ),
+    "helplessness": (
+        "Reflect helpless feelings, then ask what daily things feel hardest."
+    ),
+    "social_withdrawal": (
+        "Reflect staying in, then ask if they would go out if a friend or staff invited them."
+    ),
+    "worthlessness": (
+        "Reflect worthlessness, then ask if it comes and goes or stays most days."
+    ),
+    "energy": (
+        "Reflect low energy, then ask what they still feel able to do on a better day."
+    ),
+    "hopelessness": (
+        "Reflect burden or hopelessness, then ask who they worry about burdening."
     ),
     "sleep_rest": (
         "Reflect sleep difficulty, then ask if poor nights affect the next day."
     ),
+    "meals_appetite": (
+        "Reflect meal changes, then ask if eating alone vs with others makes a difference."
+    ),
     "social_connection": (
         "Reflect loneliness or few visitors, then ask who they wish they could see more."
     ),
-    "emotional_distress": (
-        "Reflect worry or grief they mentioned, then ask one of: empty life, helpless, "
-        "hopeless, or burden — only one question."
-    ),
     "safety_check": (
-        "If they gave a vague answer, gently clarify once: thoughts of not wanting to live "
-        "or hurting themselves. If yes — comfort, say staff will come, stop other questions."
+        "If vague, clarify once about not wanting to live or hurting themselves. "
+        "If concerning now — comfort, say staff will come, stop other questions."
     ),
     "coping_strengths": (
         "Reflect a strength they mentioned, then ask what they still look forward to."
@@ -210,7 +206,7 @@ TOPIC_FOLLOWUP_HINTS: dict[str, str] = {
 
 CLOSING_HINT = (
     "Briefly summarise what you heard (one sentence), thank them, and note that a care team "
-    "member may check in. Do not give a depression score or label to the resident."
+    "member may check in. Do not give a score or label to the resident."
 )
 
 
@@ -220,12 +216,11 @@ def _all_topics_covered(covered: dict[str, str]) -> bool:
 
 def build_memory_context(covered: dict[str, str], next_topic: str | None) -> str:
     """Build a per-turn context block injected into the chat LLM request."""
-    lines = ["## Screening progress (internal — do not read instruments or scores to the resident)"]
+    lines = ["## Screening progress (internal — do not read scores or labels to the resident)"]
 
     for topic in CONVERSATION_TOPICS:
         status = covered.get(topic["id"], "not_discussed")
-        instruments = topic.get("instruments", "")
-        lines.append(f"- {topic['label']}: {status.replace('_', ' ')} [{instruments}]")
+        lines.append(f"- {topic['label']}: {status.replace('_', ' ')}")
 
     lines.append("\n## Your task this turn")
     lines.append(
@@ -245,11 +240,14 @@ def build_memory_context(covered: dict[str, str], next_topic: str | None) -> str
             lines.append(f"3. Guide toward {next_topic.replace('_', ' ')}:")
             lines.append(f"   {TOPIC_EXPLORATION_HINTS[next_topic]}")
             if next_topic == "safety_check":
-                lines.append("   Do not skip the safety question — PHQ-9 item 9.")
+                lines.append("   Do not skip the safety question — include 'how about now' if past only.")
             lines.append("   Use a brief transition, then ask.")
 
     lines.append(
         "\nScreening only — never diagnose. One question per turn. No clinical jargon with the resident."
+    )
+    lines.append(
+        "Write `reply` in the locale's natural spoken English (see culture skill above)."
     )
     lines.extend(_turn_response_format_lines(next_topic))
     return "\n".join(lines)
@@ -265,7 +263,7 @@ def _turn_response_format_lines(next_topic: str | None) -> list[str]:
         "\n## Response format (internal — JSON only, never show JSON to the resident)",
         topic_note,
         "Respond ONLY with valid JSON:",
-        '{',
+        "{",
         '  "reply": "your warm spoken reply (2-4 sentences, one question)",',
         '  "answer_sufficient": true or false',
         "}",

@@ -2,51 +2,15 @@
 
 from typing import Literal
 
+from app.conversation.prompts import CONVERSATION_TOPICS
 from app.schemas import (
-    GdsItemEstimate,
-    InstrumentScreening,
-    Phq9ItemEstimate,
     RiskIndicator,
     RiskLevel,
+    TranscriptScreening,
+    TranscriptTopicFinding,
 )
 
-PHQ9_LABELS: dict[int, str] = {
-    1: "Little interest or pleasure in doing things",
-    2: "Feeling down, depressed, or hopeless",
-    3: "Trouble falling or staying asleep, or sleeping too much",
-    4: "Feeling tired or having little energy",
-    5: "Poor appetite or overeating",
-    6: "Feeling bad about yourself — or that you are a failure",
-    7: "Trouble concentrating on things",
-    8: "Moving or speaking slowly, or being fidgety or restless",
-    9: "Thoughts of being better off dead, or of hurting yourself",
-}
-
-GDS15_LABELS: dict[int, str] = {
-    1: "Basically satisfied with life",
-    2: "Dropped many activities and interests",
-    3: "Life is empty",
-    4: "Often get bored",
-    5: "In good spirits most of the time",
-    6: "Afraid something bad is going to happen",
-    7: "Feel happy most of the time",
-    8: "Often feel helpless",
-    9: "Prefer to stay at home rather than going out",
-    10: "More memory problems than most",
-    11: "Wonderful to be alive now",
-    12: "Feel worthless",
-    13: "Feel full of energy",
-    14: "Situation is hopeless",
-    15: "Most people are better off than you are",
-}
-
-PHQ9_BANDS: list[tuple[int, str]] = [
-    (20, "severe"),
-    (15, "moderately_severe"),
-    (10, "moderate"),
-    (5, "mild"),
-    (0, "minimal"),
-]
+SCREEN_POSITIVE_THRESHOLD = 5
 
 SEVERITY_WEIGHTS: dict[str, float] = {
     "none": 0.0,
@@ -69,14 +33,6 @@ LEVEL_FROM_SCORE: list[tuple[float, RiskLevel]] = [
 ]
 
 EstimateConfidence = Literal["low", "medium", "high"]
-Phq9SeverityBand = Literal["minimal", "mild", "moderate", "moderately_severe", "severe"]
-
-
-def phq9_severity_band(total: int) -> Phq9SeverityBand:
-    for threshold, band in PHQ9_BANDS:
-        if total >= threshold:
-            return band  # type: ignore[return-value]
-    return "minimal"
 
 
 def score_to_level(score: float) -> RiskLevel:
@@ -107,56 +63,36 @@ def compute_risk_score(indicators: list[RiskIndicator]) -> float:
     return round(min(weighted_sum / weight_total, 1.0), 2)
 
 
-def merge_phq9_items(raw: list[dict] | None) -> list[Phq9ItemEstimate]:
-    by_item: dict[int, dict] = {}
+def merge_transcript_topics(raw: list[dict] | None) -> list[TranscriptTopicFinding]:
+    by_id: dict[str, dict] = {}
     if raw:
         for item in raw:
-            try:
-                number = int(item.get("item", 0))
-            except (TypeError, ValueError):
-                continue
-            if 1 <= number <= 9:
-                by_item[number] = item
+            topic_id = str(item.get("topic_id", "")).strip()
+            if topic_id:
+                by_id[topic_id] = item
 
-    return [
-        Phq9ItemEstimate(
-            item=number,
-            label=str(by_item.get(number, {}).get("label") or PHQ9_LABELS[number]),
-            score=min(3, max(0, int(by_item.get(number, {}).get("score", 0)))),
-            evidence=str(by_item.get(number, {}).get("evidence", "")),
-            discussed=bool(by_item.get(number, {}).get("discussed", False)),
+    findings: list[TranscriptTopicFinding] = []
+    for topic in CONVERSATION_TOPICS:
+        topic_id = topic["id"]
+        raw_item = by_id.get(topic_id, {})
+        findings.append(
+            TranscriptTopicFinding(
+                topic_id=topic_id,
+                label=str(raw_item.get("label") or topic["label"]),
+                concern=bool(raw_item.get("concern", False)),
+                evidence=str(raw_item.get("evidence", "")),
+                discussed=bool(raw_item.get("discussed", False)),
+            )
         )
-        for number in range(1, 10)
-    ]
+    return findings
 
 
-def merge_gds_items(raw: list[dict] | None) -> list[GdsItemEstimate]:
-    by_item: dict[int, dict] = {}
-    if raw:
-        for item in raw:
-            try:
-                number = int(item.get("item", 0))
-            except (TypeError, ValueError):
-                continue
-            if 1 <= number <= 15:
-                by_item[number] = item
-
-    return [
-        GdsItemEstimate(
-            item=number,
-            label=str(by_item.get(number, {}).get("label") or GDS15_LABELS[number]),
-            concern=bool(by_item.get(number, {}).get("concern", False)),
-            evidence=str(by_item.get(number, {}).get("evidence", "")),
-            discussed=bool(by_item.get(number, {}).get("discussed", False)),
-        )
-        for number in range(1, 16)
-    ]
-
-
-def _normalise_confidence(raw: str | None, items_with_evidence: int) -> EstimateConfidence:
+def _normalise_confidence(raw: str | None, topics_discussed: int, total_topics: int) -> EstimateConfidence:
     if raw in ("low", "medium", "high"):
         return raw
-    ratio = items_with_evidence / 24
+    if total_topics == 0:
+        return "low"
+    ratio = topics_discussed / total_topics
     if ratio >= 0.6:
         return "high"
     if ratio >= 0.3:
@@ -164,51 +100,58 @@ def _normalise_confidence(raw: str | None, items_with_evidence: int) -> Estimate
     return "low"
 
 
-def build_instrument_screening(
-    phq9_items: list[Phq9ItemEstimate],
-    gds_items: list[GdsItemEstimate],
+def build_transcript_screening(
+    topics: list[TranscriptTopicFinding],
     *,
     estimate_confidence: str | None = None,
     suicide_override: bool | None = None,
-) -> InstrumentScreening:
-    gds15_total = sum(1 for item in gds_items if item.concern and item.discussed)
-    phq9_total = sum(item.score for item in phq9_items if item.discussed)
-    phq9_item_9 = next(item for item in phq9_items if item.item == 9)
+    passive_suicidal_thoughts: bool = False,
+    active_suicidal_ideation: bool = False,
+) -> TranscriptScreening:
+    discussed = [t for t in topics if t.discussed]
+    concerns = [t for t in discussed if t.concern]
+    concern_count = len(concerns)
+    topics_discussed = len(discussed)
+    total_topics = len(topics)
+
+    safety = next((t for t in topics if t.topic_id == "safety_check"), None)
+    suicide_from_safety = bool(safety and safety.discussed and safety.concern)
     suicide_risk_flag = (
         bool(suicide_override)
         if suicide_override is not None
-        else phq9_item_9.discussed and phq9_item_9.score >= 1
-    )
-    items_with_evidence = sum(1 for item in phq9_items if item.discussed) + sum(
-        1 for item in gds_items if item.discussed
+        else suicide_from_safety or active_suicidal_ideation
     )
 
-    return InstrumentScreening(
-        gds15_total=gds15_total,
-        gds15_screen_positive=gds15_total >= 5,
-        phq9_total=phq9_total,
-        phq9_screen_positive=phq9_total >= 10,
-        phq9_severity_band=phq9_severity_band(phq9_total),
+    items_with_evidence = sum(1 for t in topics if t.discussed and t.evidence.strip())
+
+    return TranscriptScreening(
+        topics=topics,
+        concern_count=concern_count,
+        topics_discussed=topics_discussed,
+        screen_positive=concern_count >= SCREEN_POSITIVE_THRESHOLD,
         suicide_risk_flag=suicide_risk_flag,
-        phq9_items=phq9_items,
-        gds_items=gds_items,
+        passive_suicidal_thoughts=passive_suicidal_thoughts,
+        active_suicidal_ideation=active_suicidal_ideation,
         items_with_evidence=items_with_evidence,
-        estimate_confidence=_normalise_confidence(estimate_confidence, items_with_evidence),
+        estimate_confidence=_normalise_confidence(
+            estimate_confidence,
+            topics_discussed,
+            total_topics,
+        ),
     )
 
 
-def derive_risk_from_screening(screening: InstrumentScreening) -> tuple[float, RiskLevel]:
-    gds_norm = screening.gds15_total / 15
-    phq_norm = screening.phq9_total / 27
-    score = round(max(gds_norm, phq_norm), 2)
+def derive_risk_from_screening(screening: TranscriptScreening) -> tuple[float, RiskLevel]:
+    total_topics = len(screening.topics) or 1
+    score = round(screening.concern_count / total_topics, 2)
 
-    if screening.suicide_risk_flag:
+    if screening.active_suicidal_ideation or screening.suicide_risk_flag:
         return max(score, 0.85), RiskLevel.ELEVATED
 
-    if screening.gds15_screen_positive or screening.phq9_screen_positive:
+    if screening.screen_positive:
         return max(score, 0.65), RiskLevel.ELEVATED
 
-    if screening.gds15_total >= 3 or screening.phq9_total >= 5:
+    if screening.concern_count >= 3:
         return max(score, 0.35), RiskLevel.MODERATE
 
     return score, RiskLevel.LOW
